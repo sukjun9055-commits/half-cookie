@@ -1,0 +1,35 @@
+name: unpack-deploy
+on:
+  push:
+    paths:
+      - '*.zip'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack deploy zip to repository root
+        run: |
+          set -e
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then echo 'No zip file found'; exit 0; fi
+          for z in "${zips[@]}"; do
+            rm -rf _extract && mkdir _extract
+            unzip -o "$z" -d _extract
+            entries=(_extract/*)
+            if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then
+              cp -a "${entries[0]}/." .
+            else
+              cp -a _extract/. .
+            fi
+            rm -rf _extract "$z"
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Unpack deploy files to root' || echo 'Nothing to commit'
+          git push
